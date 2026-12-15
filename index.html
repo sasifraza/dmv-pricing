@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DMV Pricing Check: free nightly rate check for Airbnb hosts</title>
+<style>
+  body { font-family: -apple-system, Helvetica, Arial, sans-serif; max-width: 640px; margin: 0 auto; padding: 24px; color: #1f2937; line-height: 1.5; }
+  h1 { margin-bottom: 4px; }
+  .sub { color: #6b7280; margin-top: 0; }
+  label { display: block; margin-top: 12px; font-weight: 600; }
+  select, input { width: 100%; padding: 8px; font-size: 16px; margin-top: 4px; box-sizing: border-box; }
+  button { margin-top: 16px; padding: 12px; width: 100%; font-size: 16px; background: #0f766e; color: white; border: 0; border-radius: 6px; cursor: pointer; }
+  #result { margin-top: 20px; padding: 16px; border-radius: 6px; background: #f0fdfa; display: none; }
+  .big { font-size: 28px; font-weight: 700; }
+  .note { font-size: 13px; color: #6b7280; }
+  .cta { display: inline-block; margin-top: 12px; padding: 10px 14px; background: #1d4ed8; color: white; border-radius: 6px; text-decoration: none; }
+</style>
+</head>
+<body>
+  <h1>DMV Pricing Check</h1>
+  <p class="sub">A free, 30-second check of your Airbnb nightly rate, for hosts in Washington, D.C.</p>
+  <p>Built by Syed Asif Raza, PhD in Operations Research, who studies airline pricing: the same science that sets airfares, applied to short-term rentals.</p>
+
+  <label>Neighborhood <select id="hood"></select></label>
+  <label>Type of place
+    <select id="room"><option>Entire home/apt</option><option>Private room</option></select></label>
+  <label>Bedrooms
+    <select id="beds"><option value="0">Studio</option><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option></select></label>
+  <label>Guests <input id="guests" type="number" min="1" max="10" value="4"></label>
+  <label>Month <select id="month"></select></label>
+  <label>Your current nightly rate ($) <input id="rate" type="number" min="1" value="250"></label>
+  <button onclick="check()">Check my price</button>
+
+  <div id="result"></div>
+
+  <p class="note">Estimate only. Based on public Inside Airbnb listing data for Washington, D.C. (snapshot <span id="dataDate"></span>) and a simple model with a typical error of about $89 a night. Month adjustments are our own estimate. Assumes 20 booked nights a month.</p>
+
+<script>
+  const FORM_LINK = "https://forms.gle/YOUR-FORM-ID";   // TODO: replace with your Google Form link
+  const NIGHTS_PER_MONTH = 20;                          // estimate
+  let data;
+
+  fetch("prices.json").then(r => r.json()).then(d => {
+    data = d;
+    document.getElementById("dataDate").textContent = d.data_date;
+    const hoods = [...new Set(Object.keys(d.base).map(k => k.split("|")[0]))];
+    document.getElementById("hood").innerHTML = hoods.map(h => `<option>${h}</option>`).join("");
+    document.getElementById("month").innerHTML = Object.keys(d.months).map(m => `<option>${m}</option>`).join("");
+  });
+
+  function check() {
+    const hood = document.getElementById("hood").value;
+    const room = document.getElementById("room").value;
+    const beds = document.getElementById("beds").value;
+    const guests = document.getElementById("guests").value;
+    const month = document.getElementById("month").value;
+    const rate = Number(document.getElementById("rate").value);
+    const box = document.getElementById("result");
+    box.style.display = "block";
+
+    const base = data.base[`${hood}|${room}|${beds}|${guests}`];
+    if (!base) { box.innerHTML = "We don't have an estimate for that many guests with that many bedrooms. Try fewer guests."; return; }
+
+    const rec = Math.round(base * data.months[month]);
+    const gap = (rec - rate) * NIGHTS_PER_MONTH;
+    const msg = gap > 0
+      ? `You may be leaving about <b>$${gap.toLocaleString()} a month</b> on the table.`
+      : gap < 0
+      ? `You are about <b>$${(-gap).toLocaleString()} a month</b> above the typical rate. Check that your bookings are holding up.`
+      : `You are right on the typical rate.`;
+    box.innerHTML = `<div>Typical rate for a place like yours in ${month}:</div>
+      <div class="big">$${rec} / night</div>
+      <p>${msg}</p>
+      <a class="cta" href="${FORM_LINK}" target="_blank">Get your full 90-day pricing calendar (free)</a>`;
+  }
+</script>
+</body>
+</html>
